@@ -24,6 +24,8 @@ import { AiChatView } from './components/AiChatView';
 import { VerdictDrawer } from './components/VerdictDrawer';
 import { ChildProfileModal } from './components/ChildProfileModal';
 import { FamilyAccountModal } from './components/FamilyAccountModal';
+import { InstallAppBanner } from './components/InstallAppBanner';
+import { usePwaInstall } from './lib/pwaInstall';
 
 const STORAGE_KEYS = {
   children: 'tendly.demo.children.v1',
@@ -69,6 +71,7 @@ export const App: React.FC = () => {
   const [editingChild, setEditingChild] = useState<ChildProfile | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
 
+  const pwaInstall = usePwaInstall();
   const isLiveMode = Boolean(isSupabaseConfigured && supabase && userId);
 
   const loadSupabaseData = useCallback(async (uid: string) => {
@@ -340,6 +343,15 @@ export const App: React.FC = () => {
           isLiveMode={isLiveMode}
         />
 
+        <InstallAppBanner
+          canPromptInstall={pwaInstall.canPromptInstall}
+          isIosInstallable={pwaInstall.isIosInstallable}
+          isInstalled={pwaInstall.isInstalled}
+          dismissed={pwaInstall.dismissed}
+          onInstall={() => void pwaInstall.promptInstall()}
+          onDismiss={pwaInstall.dismissBanner}
+        />
+
         <main>
           {activeTab === 'home' && (
             <HomeView
@@ -410,6 +422,10 @@ export const App: React.FC = () => {
           isOpen={accountModalOpen}
           userEmail={userEmail}
           caregivers={caregivers}
+          canPromptInstall={pwaInstall.canPromptInstall}
+          isIosInstallable={pwaInstall.isIosInstallable}
+          isInstalled={pwaInstall.isInstalled}
+          onPromptInstall={() => void pwaInstall.promptInstall()}
           onClose={() => setAccountModalOpen(false)}
           onInviteCaregiver={handleInviteCaregiver}
           onRemoveCaregiver={handleRemoveCaregiver}

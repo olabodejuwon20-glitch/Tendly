@@ -13,6 +13,7 @@
   - Covers age-gated food rules (`<12m` honey, added sugar, high sodium; `<48m` choking shapes & prep tips), allergen synonym matching (Dairy, Peanuts, Tree Nuts, Eggs, Soy, Wheat/Gluten, Sesame, Fish, Shellfish, Red 40/dyes), and material/chemical rules (`#3 PVC`, `#6 PS`, `#7 PC/BPA`, phthalates, parabens, synthetic fragrance, sulfates).
 - **Safety History & Trends:** Child-scoped `Today Timeline`, `Yesterday Timeline`, category filters (`All`, `Food`, `Products`, `Materials`), search, and 7-day Safe Rate visualization.
 - **Tendly AI:** Contextual assistant (`tendly-ai-chat` Edge Function) grounded in the active child's profile and optional attached `ScanResult` via 1-tap **"Ask Tendly AI about this item"**.
+- **Installable Web App (PWA):** Includes Web App Manifest (`public/manifest.webmanifest`), Service Worker (`public/sw.js`), high-res Forest Green icons (`192x192`, `512x512`, `maskable`, Apple Touch Icon), and in-app install prompt (`beforeinstallprompt` + iOS Safari Add to Home Screen).
 
 ## Quick Start (Local Demo Mode)
 
@@ -41,6 +42,15 @@ Tendly boots immediately into an interactive local demo workspace with live Open
    supabase functions deploy analyze-product
    supabase functions deploy tendly-ai-chat
    ```
+
+## Deploy to Vercel
+
+Tendly includes [vercel.json](vercel.json) configured for Vite SPA routing and PWA service worker / manifest headers:
+
+```bash
+vercel login
+vercel --prod
+```
 
 ## Scripts
 

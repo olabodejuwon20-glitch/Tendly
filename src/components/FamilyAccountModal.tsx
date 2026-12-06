@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Cloud, LogOut, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Cloud,
+  Download,
+  LogOut,
+  Share,
+  ShieldCheck,
+  Smartphone,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import type { CaregiverMember } from '../types/tendly';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { TendlyAppIcon } from './TendlyLogo';
@@ -8,6 +19,10 @@ interface FamilyAccountModalProps {
   isOpen: boolean;
   userEmail: string | null;
   caregivers: CaregiverMember[];
+  canPromptInstall: boolean;
+  isIosInstallable: boolean;
+  isInstalled: boolean;
+  onPromptInstall: () => void;
   onClose: () => void;
   onInviteCaregiver: (email: string) => Promise<void>;
   onRemoveCaregiver: (id: string) => Promise<void>;
@@ -18,6 +33,10 @@ export const FamilyAccountModal: React.FC<FamilyAccountModalProps> = ({
   isOpen,
   userEmail,
   caregivers,
+  canPromptInstall,
+  isIosInstallable,
+  isInstalled,
+  onPromptInstall,
   onClose,
   onInviteCaregiver,
   onRemoveCaregiver,
@@ -285,6 +304,44 @@ export const FamilyAccountModal: React.FC<FamilyAccountModalProps> = ({
                 </div>
               ))
             )}
+          </div>
+        </div>
+
+        {/* Installable Web App (PWA) Section */}
+        <div className="mt-5 rounded-[22px] border border-tendly-line bg-tendly-sage/60 p-4">
+          <div className="flex items-start gap-2.5">
+            <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-tendly-forest" />
+            <div className="flex-1 text-xs text-tendly-subink">
+              <div className="font-bold text-tendly-ink">Install Tendly App</div>
+              {isInstalled ? (
+                <p className="mt-0.5 text-tendly-forest">
+                  Running as an installed standalone web app.
+                </p>
+              ) : canPromptInstall ? (
+                <>
+                  <p className="mt-0.5">
+                    Install Tendly onto your device for quick standalone launch and offline shell support.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onPromptInstall}
+                    className="mt-2.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-tendly-forest px-4 text-xs font-bold text-white"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Install Now
+                  </button>
+                </>
+              ) : isIosInstallable ? (
+                <p className="mt-0.5 flex flex-wrap items-center gap-1">
+                  In Safari, tap <Share className="inline h-3.5 w-3.5 text-tendly-forest" /> then choose{' '}
+                  <strong className="text-tendly-ink">Add to Home Screen</strong>.
+                </p>
+              ) : (
+                <p className="mt-0.5">
+                  Install anytime via your browser&apos;s address-bar install icon or menu (&ldquo;Install Tendly&rdquo;).
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </div>
