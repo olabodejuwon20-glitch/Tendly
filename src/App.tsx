@@ -1,0 +1,425 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type {
+  AIMessage,
+  AppTab,
+  CaregiverMember,
+  ChildProfile,
+  ScanResult,
+} from './types/tendly';
+import {
+  buildInitialDemoMessages,
+  buildInitialDemoScans,
+  DEMO_PARENT_ID,
+  INITIAL_DEMO_CAREGIVERS,
+  INITIAL_DEMO_CHILDREN,
+} from './lib/demoData';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
+import { fetchCaregiversFromSupabase } from './lib/tendlyApi';
+import { TopHeader } from './components/TopHeader';
+import { BottomDock } from './components/BottomDock';
+import { HomeView } from './components/HomeView';
+import { ScanView } from './components/ScanView';
+import { HistoryView } from './components/HistoryView';
+import { AiChatView } from './components/AiChatView';
+import { VerdictDrawer } from './components/VerdictDrawer';
+import { ChildProfileModal } from './components/ChildProfileModal';
+import { FamilyAccountModal } from './components/FamilyAccountModal';
+
+const STORAGE_KEYS = {
+  children: 'tendly.demo.children.v1',
+  scans: 'tendly.demo.scans.v1',
+  messages: 'tendly.demo.messages.v1',
+  caregivers: 'tendly.demo.caregivers.v1',
+  activeChildId: 'tendly.activeChildId.v1',
+};
+
+function loadFromStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export const App: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+
+  const [childrenList, setChildrenList] = useState<ChildProfile[]>(() =>
+    loadFromStorage(STORAGE_KEYS.children, INITIAL_DEMO_CHILDREN)
+  );
+  const [activeChildId, setActiveChildId] = useState<string>(() =>
+    loadFromStorage(STORAGE_KEYS.activeChildId, INITIAL_DEMO_CHILDREN[0].id)
+  );
+  const [scanLogs, setScanLogs] = useState<ScanResult[]>(() =>
+    loadFromStorage(STORAGE_KEYS.scans, buildInitialDemoScans(INITIAL_DEMO_CHILDREN))
+  );
+  const [aiMessages, setAiMessages] = useState<AIMessage[]>(() =>
+    loadFromStorage(STORAGE_KEYS.messages, buildInitialDemoMessages(INITIAL_DEMO_CHILDREN))
+  );
+  const [caregivers, setCaregivers] = useState<CaregiverMember[]>(() =>
+    loadFromStorage(STORAGE_KEYS.caregivers, INITIAL_DEMO_CAREGIVERS)
+  );
+
+  const [selectedVerdictScan, setSelectedVerdictScan] = useState<ScanResult | null>(null);
+  const [attachedAiScan, setAttachedAiScan] = useState<ScanResult | null>(null);
+  const [childModalOpen, setChildModalOpen] = useState(false);
+  const [editingChild, setEditingChild] = useState<ChildProfile | null>(null);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+
+  const isLiveMode = Boolean(isSupabaseConfigured && supabase && userId);
+
+  const loadSupabaseData = useCallback(async (uid: string) => {
+    if (!supabase) return;
+
+    const [{ data: childRows }, { data: logRows }, { data: msgRows }, cgRows] = await Promise.all([
+      supabase.from('children').select('*').order('created_at', { ascending: true }),
+      supabase.from('scan_logs').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('ai_messages').select('*').order('created_at', { ascending: true }).limit(200),
+      fetchCaregiversFromSupabase(uid),
+    ]);
+
+    if (childRows && childRows.length > 0) {
+      setChildrenList(childRows as ChildProfile[]);
+      setActiveChildId((prev) =>
+        childRows.some((c) => c.id === prev) ? prev : String(childRows[0].id)
+      );
+    } else {
+      setChildrenList([]);
+      setChildModalOpen(true);
+    }
+
+    setScanLogs((logRows as ScanResult[]) ?? []);
+    setAiMessages((msgRows as AIMessage[]) ?? []);
+    setCaregivers(cgRows);
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+
+    void supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      if (user) {
+        setUserId(user.id);
+        setUserEmail(user.email ?? null);
+        void loadSupabaseData(user.id);
+      }
+    });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user;
+      if (user) {
+        setUserId(user.id);
+        setUserEmail(user.email ?? null);
+        void loadSupabaseData(user.id);
+      } else {
+        setUserId(null);
+        setUserEmail(null);
+        const demoKids = loadFromStorage(STORAGE_KEYS.children, INITIAL_DEMO_CHILDREN);
+        setChildrenList(demoKids);
+        setActiveChildId(demoKids[0]?.id ?? INITIAL_DEMO_CHILDREN[0].id);
+        setScanLogs(loadFromStorage(STORAGE_KEYS.scans, buildInitialDemoScans(demoKids)));
+        setAiMessages(loadFromStorage(STORAGE_KEYS.messages, buildInitialDemoMessages(demoKids)));
+        setCaregivers(loadFromStorage(STORAGE_KEYS.caregivers, INITIAL_DEMO_CAREGIVERS));
+      }
+    });
+
+    return () => {
+      subscription.subscription.unsubscribe();
+    };
+  }, [loadSupabaseData]);
+
+  // Persist demo workspace locally when not signed into Supabase
+  useEffect(() => {
+    if (isLiveMode) return;
+    window.localStorage.setItem(STORAGE_KEYS.children, JSON.stringify(childrenList));
+    window.localStorage.setItem(STORAGE_KEYS.scans, JSON.stringify(scanLogs));
+    window.localStorage.setItem(STORAGE_KEYS.messages, JSON.stringify(aiMessages));
+    window.localStorage.setItem(STORAGE_KEYS.caregivers, JSON.stringify(caregivers));
+  }, [isLiveMode, childrenList, scanLogs, aiMessages, caregivers]);
+
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_KEYS.activeChildId, JSON.stringify(activeChildId));
+  }, [activeChildId]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab]);
+
+  const activeChild = useMemo(
+    () => childrenList.find((c) => c.id === activeChildId) ?? childrenList[0] ?? INITIAL_DEMO_CHILDREN[0],
+    [childrenList, activeChildId]
+  );
+
+  const scansForActiveChild = useMemo(
+    () => scanLogs.filter((s) => s.child_id === activeChild.id),
+    [scanLogs, activeChild.id]
+  );
+
+  const messagesForActiveChild = useMemo(() => {
+    const filtered = aiMessages.filter((m) => m.child_id === activeChild.id);
+    if (filtered.length > 0) return filtered;
+    return [
+      {
+        id: `welcome-${activeChild.id}`,
+        child_id: activeChild.id,
+        scan_log_id: null,
+        role: 'assistant' as const,
+        content: `Hi! I'm Tendly AI, tuned to **${activeChild.name}**'s profile. Scan an item or ask me anything about ingredients, choking-safe food prep, or safe plastics.`,
+        created_at: new Date().toISOString(),
+      },
+    ];
+  }, [aiMessages, activeChild]);
+
+  const handleScanComplete = (result: ScanResult) => {
+    setScanLogs((prev) => [result, ...prev.filter((s) => s.id !== result.id)]);
+    setSelectedVerdictScan(result);
+  };
+
+  const handleDeleteScan = async (scanId: string) => {
+    if (isLiveMode && supabase) {
+      await supabase.from('scan_logs').delete().eq('id', scanId);
+    }
+    setScanLogs((prev) => prev.filter((s) => s.id !== scanId));
+    setSelectedVerdictScan(null);
+  };
+
+  const handleAskAiFromVerdict = (scan: ScanResult) => {
+    setSelectedVerdictScan(null);
+    setAttachedAiScan(scan);
+    setActiveTab('ai');
+  };
+
+  const handleSaveChild = async (data: {
+    id?: string;
+    name: string;
+    birth_date: string;
+    allergies: string[];
+    sensitivities: string[];
+  }) => {
+    if (isLiveMode && supabase && userId) {
+      if (data.id) {
+        const { data: updated } = await supabase
+          .from('children')
+          .update({
+            name: data.name,
+            birth_date: data.birth_date,
+            allergies: data.allergies,
+            sensitivities: data.sensitivities,
+          })
+          .eq('id', data.id)
+          .select('*')
+          .single();
+        if (updated) {
+          setChildrenList((prev) => prev.map((c) => (c.id === data.id ? (updated as ChildProfile) : c)));
+        }
+      } else {
+        const { data: created } = await supabase
+          .from('children')
+          .insert({
+            parent_id: userId,
+            name: data.name,
+            birth_date: data.birth_date,
+            allergies: data.allergies,
+            sensitivities: data.sensitivities,
+          })
+          .select('*')
+          .single();
+        if (created) {
+          const next = created as ChildProfile;
+          setChildrenList((prev) => [...prev, next]);
+          setActiveChildId(next.id);
+        }
+      }
+      setChildModalOpen(false);
+      setEditingChild(null);
+      return;
+    }
+
+    if (data.id) {
+      setChildrenList((prev) =>
+        prev.map((c) =>
+          c.id === data.id
+            ? {
+                ...c,
+                name: data.name,
+                birth_date: data.birth_date,
+                allergies: data.allergies,
+                sensitivities: data.sensitivities,
+              }
+            : c
+        )
+      );
+    } else {
+      const nextChild: ChildProfile = {
+        id: crypto.randomUUID(),
+        parent_id: DEMO_PARENT_ID,
+        name: data.name,
+        birth_date: data.birth_date,
+        allergies: data.allergies,
+        sensitivities: data.sensitivities,
+        created_at: new Date().toISOString(),
+      };
+      setChildrenList((prev) => [...prev, nextChild]);
+      setActiveChildId(nextChild.id);
+    }
+    setChildModalOpen(false);
+    setEditingChild(null);
+  };
+
+  const handleDeleteChild = async (childId: string) => {
+    if (childrenList.length <= 1) return;
+    if (isLiveMode && supabase) {
+      await supabase.from('children').delete().eq('id', childId);
+    }
+    const remaining = childrenList.filter((c) => c.id !== childId);
+    setChildrenList(remaining);
+    if (activeChildId === childId && remaining[0]) {
+      setActiveChildId(remaining[0].id);
+    }
+    setChildModalOpen(false);
+    setEditingChild(null);
+  };
+
+  const handleInviteCaregiver = async (email: string) => {
+    if (isLiveMode && supabase && userId) {
+      const { data, error } = await supabase
+        .from('caregiver_members')
+        .insert({
+          owner_parent_id: userId,
+          caregiver_email: email.toLowerCase(),
+          role: 'caregiver',
+          status: 'pending',
+        })
+        .select('*')
+        .single();
+      if (error) throw new Error(error.message);
+      if (data) setCaregivers((prev) => [data as CaregiverMember, ...prev]);
+      return;
+    }
+
+    setCaregivers((prev) => [
+      {
+        id: crypto.randomUUID(),
+        owner_parent_id: DEMO_PARENT_ID,
+        caregiver_email: email.toLowerCase(),
+        caregiver_user_id: null,
+        role: 'caregiver',
+        status: 'pending',
+        created_at: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleRemoveCaregiver = async (id: string) => {
+    if (isLiveMode && supabase) {
+      await supabase.from('caregiver_members').delete().eq('id', id);
+    }
+    setCaregivers((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  return (
+    <div className="min-h-screen bg-tendly-canvas">
+      <div className="mx-auto min-h-screen w-full max-w-[430px] bg-tendly-canvas">
+        <TopHeader
+          childrenList={childrenList.length ? childrenList : [activeChild]}
+          activeChild={activeChild}
+          onSelectChild={setActiveChildId}
+          onAddChild={() => {
+            setEditingChild(null);
+            setChildModalOpen(true);
+          }}
+          onEditChild={(child) => {
+            setEditingChild(child);
+            setChildModalOpen(true);
+          }}
+          onOpenAccount={() => setAccountModalOpen(true)}
+          isLiveMode={isLiveMode}
+        />
+
+        <main>
+          {activeTab === 'home' && (
+            <HomeView
+              activeChild={activeChild}
+              scansForChild={scansForActiveChild}
+              onNavigate={setActiveTab}
+              onSelectScan={setSelectedVerdictScan}
+              onEditChild={(child) => {
+                setEditingChild(child);
+                setChildModalOpen(true);
+              }}
+            />
+          )}
+
+          {activeTab === 'scan' && (
+            <ScanView
+              activeChild={activeChild}
+              isLiveMode={isLiveMode}
+              onScanComplete={handleScanComplete}
+            />
+          )}
+
+          {activeTab === 'history' && (
+            <HistoryView
+              activeChild={activeChild}
+              scansForChild={scansForActiveChild}
+              onSelectScan={setSelectedVerdictScan}
+            />
+          )}
+
+          {activeTab === 'ai' && (
+            <AiChatView
+              activeChild={activeChild}
+              messages={messagesForActiveChild}
+              attachedScan={attachedAiScan}
+              recentScans={scansForActiveChild}
+              isLiveMode={isLiveMode}
+              onClearAttachedScan={() => setAttachedAiScan(null)}
+              onSelectAttachedScan={setAttachedAiScan}
+              onAppendMessages={(newMsgs) => setAiMessages((prev) => [...prev, ...newMsgs])}
+            />
+          )}
+        </main>
+
+        <BottomDock activeTab={activeTab} onChangeTab={setActiveTab} />
+
+        <VerdictDrawer
+          scan={selectedVerdictScan}
+          child={activeChild}
+          onClose={() => setSelectedVerdictScan(null)}
+          onAskAi={handleAskAiFromVerdict}
+          onDelete={(id) => void handleDeleteScan(id)}
+        />
+
+        <ChildProfileModal
+          isOpen={childModalOpen}
+          editingChild={editingChild}
+          canDelete={childrenList.length > 1}
+          onClose={() => {
+            setChildModalOpen(false);
+            setEditingChild(null);
+          }}
+          onSave={(data) => void handleSaveChild(data)}
+          onDelete={(id) => void handleDeleteChild(id)}
+        />
+
+        <FamilyAccountModal
+          isOpen={accountModalOpen}
+          userEmail={userEmail}
+          caregivers={caregivers}
+          onClose={() => setAccountModalOpen(false)}
+          onInviteCaregiver={handleInviteCaregiver}
+          onRemoveCaregiver={handleRemoveCaregiver}
+          onAuthSuccess={() => {
+            if (userId) void loadSupabaseData(userId);
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
+export default App;
