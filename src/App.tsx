@@ -325,8 +325,8 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-tendly-canvas">
-      <div className="mx-auto min-h-screen w-full max-w-[430px] bg-tendly-canvas">
+    <div className="min-h-[100dvh] bg-tendly-canvas sm:bg-[#E9EFEA] sm:py-5">
+      <div className="relative mx-auto flex min-h-[100dvh] sm:min-h-[calc(100dvh-2.5rem)] w-full max-w-[430px] flex-col bg-tendly-canvas sm:rounded-[38px] sm:border sm:border-tendly-line sm:shadow-2xl">
         <TopHeader
           childrenList={childrenList.length ? childrenList : [activeChild]}
           activeChild={activeChild}
@@ -352,7 +352,7 @@ export const App: React.FC = () => {
           onDismiss={pwaInstall.dismissBanner}
         />
 
-        <main>
+        <main className="flex-1">
           {activeTab === 'home' && (
             <HomeView
               activeChild={activeChild}

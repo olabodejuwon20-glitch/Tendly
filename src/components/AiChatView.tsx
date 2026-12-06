@@ -163,7 +163,7 @@ export const AiChatView: React.FC<AiChatViewProps> = ({
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-140px)] flex-col px-4 pt-4 pb-28">
+    <div className="flex min-h-[calc(100dvh-160px)] flex-col px-4 pt-2 pb-5">
       {/* Header & Child Context Pill */}
       <div className="px-1">
         <div className="flex items-center justify-between gap-2">

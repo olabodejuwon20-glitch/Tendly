@@ -83,9 +83,10 @@ export const VerdictDrawer: React.FC<VerdictDrawerProps> = ({
       onClick={onClose}
     >
       <div
-        className="max-h-[88vh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] bg-white p-5 pb-7 shadow-2xl"
+        className="animate-sheet-up max-h-[88dvh] w-full max-w-[430px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-white p-5 pb-safe shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-tendly-line" />
         {/* Drag handle & Close */}
         <div className="mb-3 flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wider text-tendly-muted">

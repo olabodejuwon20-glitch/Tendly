@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Clock3, Search } from 'lucide-react';
+import { Apple, Clock3, Recycle, Search, Sparkles } from 'lucide-react';
 import type { ChildProfile, ItemCategory, ScanResult } from '../types/tendly';
 
 interface HistoryViewProps {
@@ -25,6 +25,19 @@ function getTimelineGroup(isoDate: string): 'Today Timeline' | 'Yesterday Timeli
 
 function formatTimeShort(isoDate: string): string {
   return new Date(isoDate).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function safeRateForCategory(scans: ScanResult[], category?: ItemCategory): number {
+  const subset = category ? scans.filter((s) => s.category === category) : scans;
+  if (subset.length === 0) return 100;
+  const safe = subset.filter((s) => s.verdict === 'SAFE').length;
+  return Math.round((safe / subset.length) * 100);
+}
+
+function CategoryBadgeIcon({ category }: { category: ItemCategory }) {
+  if (category === 'food') return <Apple className="h-4 w-4 text-tendly-forest" />;
+  if (category === 'material') return <Recycle className="h-4 w-4 text-tendly-forest" />;
+  return <Sparkles className="h-4 w-4 text-tendly-forest" />;
 }
 
 export const HistoryView: React.FC<HistoryViewProps> = ({
@@ -55,14 +68,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   }, [scansForChild, categoryFilter, query]);
 
   const totalCount = scansForChild.length;
-  const safeCount = scansForChild.filter((s) => s.verdict === 'SAFE').length;
-  const cautionCount = scansForChild.filter((s) => s.verdict === 'CAUTION').length;
-  const avoidCount = scansForChild.filter((s) => s.verdict === 'AVOID').length;
-  const safeRate = totalCount > 0 ? Math.round((safeCount / totalCount) * 100) : 100;
+  const safeRate = safeRateForCategory(scansForChild);
+  const foodSafePct = safeRateForCategory(scansForChild, 'food');
+  const productSafePct = safeRateForCategory(scansForChild, 'product');
+  const materialSafePct = safeRateForCategory(scansForChild, 'material');
 
-  // Build 7-day trend buckets strictly in Safety Green / Amber / Crimson
+  // Build 7-day trend buckets strictly in Forest Green / Fresh Green / Soft Sage
   const trendBars = useMemo(() => {
-    const days: Array<{ label: string; safe: number; caution: number; avoid: number }> = [];
+    const days: Array<{ label: string; total: number; safe: number; isToday: boolean }> = [];
     const now = new Date();
     for (let i = 6; i >= 0; i -= 1) {
       const d = new Date(now);
@@ -72,15 +85,19 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       const matching = scansForChild.filter((s) => s.created_at.slice(0, 10) === key);
       days.push({
         label: dayLabel,
+        total: matching.length,
         safe: matching.filter((s) => s.verdict === 'SAFE').length,
-        caution: matching.filter((s) => s.verdict === 'CAUTION').length,
-        avoid: matching.filter((s) => s.verdict === 'AVOID').length,
+        isToday: i === 0,
       });
     }
     return days;
   }, [scansForChild]);
 
-  const maxDayTotal = Math.max(1, ...trendBars.map((d) => d.safe + d.caution + d.avoid));
+  const maxDayTotal = Math.max(1, ...trendBars.map((d) => d.total));
+  const peakIndex = trendBars.reduce(
+    (best, cur, idx, arr) => (cur.total >= arr[best].total ? idx : best),
+    trendBars.length - 1
+  );
 
   const grouped = useMemo(() => {
     const sections: Record<'Today Timeline' | 'Yesterday Timeline' | 'Earlier', ScanResult[]> = {
@@ -95,67 +112,85 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   }, [filteredScans]);
 
   return (
-    <div className="space-y-4 px-4 pt-4 pb-28">
+    <div className="space-y-4 px-4 pt-2 pb-6">
       <div className="px-1">
-        <h1 className="font-heading text-2xl font-extrabold text-tendly-ink">Safety History</h1>
+        <h1 className="font-heading text-2xl font-extrabold text-tendly-ink">History</h1>
         <p className="text-xs text-tendly-muted">
-          Chronological scan timeline &amp; trends for {activeChild.name}.
+          Safety timeline &amp; trends for {activeChild.name}.
         </p>
       </div>
 
-      {/* Visual Safety Rate & 7-Day Trend Card */}
-      <section className="rounded-[28px] border border-tendly-line bg-tendly-sage p-5 shadow-editorial">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-tendly-muted">
-              Safety Rate
-            </span>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-heading text-3xl font-extrabold text-tendly-ink">{safeRate}%</span>
-              <span className="text-xs text-tendly-subink">{totalCount} total scans</span>
-            </div>
-          </div>
-          <div className="flex flex-wrap justify-end gap-1.5">
-            <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-tendly-forest">
-              {safeCount} Safe
-            </span>
-            <span className="rounded-full bg-tendly-amber-soft px-2.5 py-1 text-[11px] font-bold text-tendly-amber">
-              {cautionCount} Caution
-            </span>
-            <span className="rounded-full bg-tendly-crimson-soft px-2.5 py-1 text-[11px] font-bold text-tendly-crimson">
-              {avoidCount} Avoid
-            </span>
-          </div>
+      {/* Today Timeline Hero Analytics Card (Right Phone Style) */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="font-heading text-sm font-bold text-tendly-ink">Today Timeline</h2>
+          <span className="text-xs font-semibold text-tendly-forest">{totalCount} scans</span>
         </div>
 
-        {/* 7-Day Daily Scan Distribution */}
-        <div className="mt-4 grid grid-cols-7 gap-2 rounded-2xl bg-white/80 p-3">
-          {trendBars.map((day, idx) => {
-            const total = day.safe + day.caution + day.avoid;
-            const heightPct = total === 0 ? 10 : Math.max(20, Math.round((total / maxDayTotal) * 100));
-            return (
-              <div key={`${day.label}-${idx}`} className="flex flex-col items-center gap-1.5">
-                <div className="flex h-16 w-4 flex-col justify-end overflow-hidden rounded-full bg-tendly-sage">
-                  {total > 0 ? (
-                    <div className="flex w-full flex-col justify-end" style={{ height: `${heightPct}%` }}>
-                      {day.avoid > 0 && (
-                        <div className="w-full bg-tendly-crimson" style={{ flexGrow: day.avoid }} />
-                      )}
-                      {day.caution > 0 && (
-                        <div className="w-full bg-tendly-amber" style={{ flexGrow: day.caution }} />
-                      )}
-                      {day.safe > 0 && (
-                        <div className="w-full bg-tendly-green" style={{ flexGrow: day.safe }} />
-                      )}
-                    </div>
-                  ) : (
-                    <div className="h-1.5 w-full rounded-full bg-tendly-line" />
-                  )}
-                </div>
-                <span className="text-[10px] font-semibold text-tendly-muted">{day.label}</span>
+        <div className="rounded-[28px] border border-tendly-line bg-gradient-to-b from-white via-[#F4F8F5] to-[#E5F0E8] p-4 shadow-editorial">
+          {/* 2x2 Floating Breakdown Pills */}
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { label: 'Food Safe', pct: foodSafePct },
+              { label: 'Products Safe', pct: productSafePct },
+              { label: 'Materials Safe', pct: materialSafePct },
+              { label: 'Overall Safe', pct: safeRate },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center justify-between rounded-full bg-white px-3 py-1.5 text-[11px] shadow-sm"
+              >
+                <span className="font-semibold text-tendly-ink">{item.label}</span>
+                <span className="font-bold text-tendly-forest">{item.pct}%</span>
               </div>
-            );
-          })}
+            ))}
+          </div>
+
+          {/* Vertical Capsule Bar Chart with Dashed Avg Line */}
+          <div className="relative mt-5 pt-4">
+            <div
+              className="pointer-events-none absolute right-0 left-0 border-t border-dashed border-tendly-forest/30"
+              style={{ bottom: `${Math.min(82, Math.max(24, safeRate * 0.72))}%` }}
+            >
+              <span className="absolute -top-4 right-0 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-tendly-forest">
+                {safeRate}% Safe Avg
+              </span>
+            </div>
+
+            <div className="grid grid-cols-7 items-end gap-2 pt-2">
+              {trendBars.map((day, idx) => {
+                const isHighlight = idx === peakIndex;
+                const heightPct =
+                  day.total === 0 ? 18 : Math.max(28, Math.round((day.total / maxDayTotal) * 100));
+
+                return (
+                  <div key={`${day.label}-${idx}`} className="flex flex-col items-center gap-1.5">
+                    <div className="flex h-28 w-full items-end justify-center">
+                      <div
+                        className={`relative w-6 sm:w-7 rounded-t-full transition-all duration-300 ${
+                          isHighlight
+                            ? 'bg-gradient-to-b from-[#246B4B] to-[#72B889] shadow-sm'
+                            : 'bg-[#CEE0D4]/85'
+                        }`}
+                        style={{ height: `${heightPct}%` }}
+                      >
+                        {isHighlight && (
+                          <span className="absolute top-2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-white ring-4 ring-white/40" />
+                        )}
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold ${
+                        day.isToday ? 'text-tendly-forest' : 'text-tendly-muted'
+                      }`}
+                    >
+                      {day.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -173,7 +208,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           />
         </div>
 
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           {(
             [
               { id: 'all', label: 'All' },
@@ -188,7 +223,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 key={pill.id}
                 type="button"
                 onClick={() => setCategoryFilter(pill.id)}
-                className={`min-h-[44px] shrink-0 rounded-full px-4 text-xs font-semibold transition ${
+                className={`min-h-[42px] shrink-0 rounded-full px-4 text-xs font-semibold transition active:scale-[0.96] ${
                   active
                     ? 'bg-tendly-forest text-white shadow-sm'
                     : 'border border-tendly-line bg-white text-tendly-subink shadow-editorial hover:bg-tendly-sage'
@@ -217,9 +252,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
           return (
             <section key={groupName} className="space-y-2">
-              <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-tendly-muted">
+              <h3 className="px-1 font-heading text-xs font-bold uppercase tracking-wider text-tendly-muted">
                 {groupName}
-              </h2>
+              </h3>
               <div className="space-y-2">
                 {items.map((scan) => {
                   const badgeStyle =
@@ -234,31 +269,31 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       key={scan.id}
                       type="button"
                       onClick={() => onSelectScan(scan)}
-                      className="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[24px] border border-tendly-line/80 bg-white px-4 py-3 text-left shadow-editorial transition hover:bg-tendly-sage/45"
+                      className="flex min-h-[66px] w-full items-center justify-between gap-3 rounded-[24px] border border-tendly-line/85 bg-white px-3.5 py-3 text-left shadow-editorial transition active:scale-[0.99] hover:bg-tendly-sage/40"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-bold text-tendly-ink">
-                            {scan.item_name}
-                          </span>
-                          {scan.recycling_code && (
-                            <span className="rounded-full bg-tendly-canvas px-2 py-0.5 text-[10px] font-semibold text-tendly-subink">
-                              {scan.recycling_code}
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tendly-sage">
+                          <CategoryBadgeIcon category={scan.category} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-bold text-tendly-ink">
+                              {scan.item_name}
                             </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-tendly-muted">
-                          {scan.brand ? `${scan.brand} · ` : ''}
-                          <span className="capitalize">{scan.category}</span> · {formatTimeShort(scan.created_at)}
-                        </p>
-                        {scan.triggered_flags[0] && (
-                          <p className="mt-1 truncate text-[11px] font-medium text-tendly-subink">
-                            {scan.triggered_flags[0].reason}
+                            {scan.recycling_code && (
+                              <span className="shrink-0 rounded-full bg-tendly-canvas px-2 py-0.5 text-[10px] font-semibold text-tendly-subink">
+                                {scan.recycling_code}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-tendly-muted">
+                            {formatTimeShort(scan.created_at)} ·{' '}
+                            {scan.triggered_flags[0]?.reason ?? (scan.brand || scan.category)}
                           </p>
-                        )}
+                        </div>
                       </div>
 
-                      <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${badgeStyle}`}>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${badgeStyle}`}>
                         {scan.verdict}
                       </span>
                     </button>

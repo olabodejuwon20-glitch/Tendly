@@ -106,9 +106,10 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl sm:rounded-[28px]"
+        className="animate-sheet-up max-h-[90dvh] w-full max-w-[430px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-white p-5 pb-safe shadow-2xl sm:rounded-[28px]"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-tendly-line sm:hidden" />
         <div className="flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-tendly-forest">

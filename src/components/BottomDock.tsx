@@ -18,9 +18,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({ activeTab, onChangeTab }
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed bottom-4 left-1/2 z-30 w-[calc(100%-2rem)] max-w-[398px] -translate-x-1/2"
+      className="sticky bottom-3 z-30 mx-auto mt-auto w-[calc(100%-2rem)] max-w-[396px] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="grid grid-cols-4 gap-1 rounded-full border border-tendly-line bg-white/90 p-1.5 shadow-pill backdrop-blur-md">
+      <div className="grid grid-cols-4 gap-1 rounded-full border border-white/90 bg-white/88 p-1.5 shadow-pill backdrop-blur-xl">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -30,13 +30,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({ activeTab, onChangeTab }
               type="button"
               onClick={() => onChangeTab(tab.id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1.5 text-[11px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-tendly-forest ${
+              className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1.5 text-[11px] font-semibold transition active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-tendly-forest ${
                 active
                   ? 'bg-tendly-sage text-tendly-forest shadow-sm'
                   : 'text-tendly-muted hover:bg-tendly-canvas hover:text-tendly-ink'
               }`}
             >
-              <Icon className={`h-4 w-4 ${active ? 'stroke-[2.4]' : 'stroke-[2]'}`} />
+              <Icon className={`h-4 w-4 ${active ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />
               <span className="truncate">{tab.label}</span>
             </button>
           );

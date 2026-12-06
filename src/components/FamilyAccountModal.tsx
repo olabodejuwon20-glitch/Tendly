@@ -114,9 +114,10 @@ export const FamilyAccountModal: React.FC<FamilyAccountModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="max-h-[88vh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl sm:rounded-[28px]"
+        className="animate-sheet-up max-h-[88dvh] w-full max-w-[430px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-white p-5 pb-safe shadow-2xl sm:rounded-[28px]"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-tendly-line sm:hidden" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <TendlyAppIcon className="h-10 w-10 shrink-0 rounded-xl shadow-sm" />
