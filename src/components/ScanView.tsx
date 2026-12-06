@@ -223,8 +223,8 @@ export const ScanView: React.FC<ScanViewProps> = ({ activeChild, isLiveMode, onS
         </p>
       </div>
 
-      {/* Horizontal Native Mode Pill Tabs (center phone style) */}
-      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-0.5">
+      {/* 3-Column Mode Pill Tabs (fits cleanly on 360px+ screens) */}
+      <div className="grid grid-cols-3 gap-1.5">
         {[
           { id: 'barcode' as const, label: 'Barcode', Icon: ScanBarcode },
           { id: 'ocr_label' as const, label: 'Label OCR', Icon: Camera },
@@ -236,20 +236,20 @@ export const ScanView: React.FC<ScanViewProps> = ({ activeChild, isLiveMode, onS
               key={id}
               type="button"
               onClick={() => setMode(id)}
-              className={`flex min-h-[44px] shrink-0 items-center gap-2 rounded-full pr-4 pl-1.5 text-xs font-bold transition active:scale-[0.96] ${
+              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-1.5 py-1 text-[11px] sm:text-xs font-bold transition active:scale-[0.96] ${
                 active
                   ? 'border border-tendly-line bg-white text-tendly-ink shadow-editorial'
                   : 'bg-[#E9EFEA] text-tendly-subink hover:bg-tendly-sage'
               }`}
             >
               <span
-                className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
                   active ? 'bg-tendly-forest text-white' : 'bg-white/75 text-tendly-forest'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
               </span>
-              {label}
+              <span className="truncate">{label}</span>
             </button>
           );
         })}

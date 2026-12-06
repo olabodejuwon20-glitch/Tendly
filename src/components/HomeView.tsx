@@ -88,8 +88,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="space-y-4 px-4 pt-2 pb-6">
-      {/* Horizontal Category Shortcut Pills (mirroring native mobile home filter rail) */}
-      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-0.5">
+      {/* Horizontal Category Shortcut Pills (4-up responsive row at 360px+) */}
+      <div className="grid grid-cols-4 gap-1.5">
         {filterChips.map(({ id, label, Icon }) => {
           const active = categoryFilter === id;
           return (
@@ -97,14 +97,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
               key={id}
               type="button"
               onClick={() => setCategoryFilter(id)}
-              className={`flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition active:scale-[0.96] ${
+              className={`flex min-h-[40px] items-center justify-center gap-1 rounded-full px-2 text-[11px] sm:text-xs font-semibold transition active:scale-[0.96] ${
                 active
                   ? 'bg-tendly-forest text-white shadow-sm'
                   : 'border border-tendly-line bg-white text-tendly-subink hover:bg-tendly-sage/60'
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 ${active ? 'text-white' : 'text-tendly-forest'}`} />
-              {label}
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'text-tendly-forest'}`} />
+              <span className="truncate">{label}</span>
             </button>
           );
         })}

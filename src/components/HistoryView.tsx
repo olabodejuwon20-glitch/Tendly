@@ -147,12 +147,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
 
           {/* Vertical Capsule Bar Chart with Dashed Avg Line */}
-          <div className="relative mt-5 pt-4">
+          <div className="relative mt-4 pt-5">
             <div
-              className="pointer-events-none absolute right-0 left-0 border-t border-dashed border-tendly-forest/30"
+              className="pointer-events-none absolute right-0 left-0 z-10 border-t border-dashed border-tendly-forest/35"
               style={{ bottom: `${Math.min(82, Math.max(24, safeRate * 0.72))}%` }}
             >
-              <span className="absolute -top-4 right-0 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-tendly-forest">
+              <span className="absolute -top-3.5 right-0 z-20 rounded-full border border-tendly-line bg-white px-2 py-0.5 text-[10px] font-bold text-tendly-forest shadow-sm">
                 {safeRate}% Safe Avg
               </span>
             </div>

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Plus, Settings2, Users } from 'lucide-react';
 import type { ChildProfile } from '../types/tendly';
-import { calculateAgeMonths, formatAgeLabel } from '../lib/safetyEngine';
+import { calculateAgeMonths } from '../lib/safetyEngine';
 import { TendlyMark } from './TendlyLogo';
 
 interface TopHeaderProps {
@@ -42,17 +42,19 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     <header className="sticky top-0 z-30 bg-tendly-canvas/90 px-4 pt-safe pb-2 backdrop-blur-md">
       <div className="flex items-center justify-between gap-2 rounded-full border border-tendly-line/90 bg-white px-2.5 py-1.5 shadow-pill">
         {/* Brand Mark */}
-        <div className="flex min-w-0 items-center gap-2 pl-1">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tendly-sage">
-            <TendlyMark className="h-6 w-6" />
+        <div className="flex min-w-0 items-center gap-1.5 pl-0.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tendly-sage">
+            <TendlyMark className="h-5 w-5" />
           </div>
           <div className="min-w-0 leading-tight">
-            <span className="font-heading text-base font-extrabold tracking-tight text-tendly-forest">
+            <span className="font-heading text-[15px] font-extrabold tracking-tight text-tendly-forest">
               Tendly
             </span>
-            <span className="block truncate text-[10px] font-medium text-tendly-muted">
-              {isLiveMode ? 'Synced' : 'Care smarter'}
-            </span>
+            {isLiveMode && (
+              <span className="block text-[9px] font-semibold text-tendly-green-dark">
+                Synced
+              </span>
+            )}
           </div>
         </div>
 
@@ -64,14 +66,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-label="Switch active child profile"
-              className="flex min-h-[42px] items-center gap-1.5 rounded-full bg-tendly-sage px-3 py-1.5 text-xs font-semibold text-tendly-forest transition active:scale-[0.97] hover:bg-tendly-green/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-tendly-forest"
+              className="flex min-h-[42px] items-center gap-1.5 rounded-full bg-tendly-sage px-2.5 py-1.5 text-xs font-semibold text-tendly-forest transition active:scale-[0.97] hover:bg-tendly-green/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-tendly-forest"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-tendly-forest text-[11px] font-bold text-white">
                 {activeChild.name.slice(0, 1).toUpperCase()}
               </span>
-              <span className="max-w-[68px] truncate font-bold">{activeChild.name}</span>
-              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-tendly-forest">
-                {formatAgeLabel(activeAgeMonths)}
+              <span className="max-w-[64px] truncate font-bold">{activeChild.name}</span>
+              <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-tendly-forest">
+                {activeAgeMonths}m
               </span>
               <ChevronDown
                 className={`h-3.5 w-3.5 text-tendly-forest transition-transform ${menuOpen ? 'rotate-180' : ''}`}
