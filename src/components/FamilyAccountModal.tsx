@@ -157,11 +157,11 @@ export const FamilyAccountModal: React.FC<FamilyAccountModalProps> = ({
                 </>
               ) : (
                 <>
-                  <div className="font-bold text-tendly-forest">Interactive Demo Workspace</div>
+                  <div className="font-bold text-tendly-forest">Live Scan &amp; AI Mode</div>
                   <p className="mt-0.5">
-                    Add <code className="font-mono text-[11px]">VITE_SUPABASE_URL</code> &amp;{' '}
-                    <code className="font-mono text-[11px]">VITE_SUPABASE_ANON_KEY</code> in{' '}
-                    <code className="font-mono text-[11px]">.env</code> to enable cloud sync and Gemini Vision OCR.
+                    Barcode lookup, Vision OCR, and Tendly AI run live against this device&apos;s profiles. Optional:{' '}
+                    add <code className="font-mono text-[11px]">VITE_SUPABASE_URL</code> &amp;{' '}
+                    <code className="font-mono text-[11px]">VITE_SUPABASE_ANON_KEY</code> to sync across devices.
                   </p>
                 </>
               )}

@@ -68,7 +68,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const totalScans = filteredScans.length;
   const safeCount = filteredScans.filter((s) => s.verdict === 'SAFE').length;
   const flaggedCount = filteredScans.filter((s) => s.verdict !== 'SAFE').length;
-  const safeRate = totalScans > 0 ? Math.round((safeCount / totalScans) * 100) : 100;
+  const safeRate = totalScans > 0 ? Math.round((safeCount / totalScans) * 100) : null;
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const todayCount = filteredScans.filter((s) => s.created_at.slice(0, 10) === todayKey).length;
@@ -140,14 +140,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="rounded-[24px] bg-gradient-to-br from-[#246B4B] to-[#34855F] p-3.5 text-white shadow-editorial">
               <div className="flex items-start justify-between gap-1">
                 <span className="font-heading text-2xl sm:text-[26px] font-extrabold leading-none">
-                  {safeRate}%
+                  {safeRate !== null ? `${safeRate}%` : '--'}
                 </span>
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-tendly-forest">
                   <ShieldCheck className="h-4 w-4" />
                 </span>
               </div>
               <div className="mt-3 text-[11px] font-medium text-emerald-100">
-                Safe Rate · {safeCount}/{totalScans}
+                {totalScans > 0 ? `Safe Rate · ${safeCount}/${totalScans}` : 'Safe Rate · 0 scans yet'}
               </div>
             </div>
 
@@ -162,7 +162,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </span>
               </div>
               <div className="mt-3 text-[11px] font-medium text-tendly-subink">
-                Today · {flaggedCount} flagged
+                {totalScans > 0 ? `Today · ${flaggedCount} flagged` : 'Today · ready to scan'}
               </div>
             </div>
           </div>

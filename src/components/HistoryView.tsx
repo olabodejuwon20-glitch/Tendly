@@ -27,9 +27,9 @@ function formatTimeShort(isoDate: string): string {
   return new Date(isoDate).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
-function safeRateForCategory(scans: ScanResult[], category?: ItemCategory): number {
+function safeRateForCategory(scans: ScanResult[], category?: ItemCategory): number | null {
   const subset = category ? scans.filter((s) => s.category === category) : scans;
-  if (subset.length === 0) return 100;
+  if (subset.length === 0) return null;
   const safe = subset.filter((s) => s.verdict === 'SAFE').length;
   return Math.round((safe / subset.length) * 100);
 }
@@ -124,7 +124,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       <section className="space-y-2">
         <div className="flex items-center justify-between px-1">
           <h2 className="font-heading text-sm font-bold text-tendly-ink">Today Timeline</h2>
-          <span className="text-xs font-semibold text-tendly-forest">{totalCount} scans</span>
+          <span className="text-xs font-semibold text-tendly-forest">
+            {totalCount} {totalCount === 1 ? 'scan' : 'scans'}
+          </span>
         </div>
 
         <div className="rounded-[28px] border border-tendly-line bg-gradient-to-b from-white via-[#F4F8F5] to-[#E5F0E8] p-4 shadow-editorial">
@@ -141,27 +143,37 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 className="flex items-center justify-between rounded-full bg-white px-3 py-1.5 text-[11px] shadow-sm"
               >
                 <span className="font-semibold text-tendly-ink">{item.label}</span>
-                <span className="font-bold text-tendly-forest">{item.pct}%</span>
+                <span className="font-bold text-tendly-forest">
+                  {item.pct !== null ? `${item.pct}%` : '--'}
+                </span>
               </div>
             ))}
           </div>
 
           {/* Vertical Capsule Bar Chart with Dashed Avg Line */}
           <div className="relative mt-4 pt-5">
-            <div
-              className="pointer-events-none absolute right-0 left-0 z-10 border-t border-dashed border-tendly-forest/35"
-              style={{ bottom: `${Math.min(82, Math.max(24, safeRate * 0.72))}%` }}
-            >
-              <span className="absolute -top-3.5 right-0 z-20 rounded-full border border-tendly-line bg-white px-2 py-0.5 text-[10px] font-bold text-tendly-forest shadow-sm">
-                {safeRate}% Safe Avg
-              </span>
-            </div>
+            {safeRate !== null ? (
+              <div
+                className="pointer-events-none absolute right-0 left-0 z-10 border-t border-dashed border-tendly-forest/35"
+                style={{ bottom: `${Math.min(82, Math.max(24, safeRate * 0.72))}%` }}
+              >
+                <span className="absolute -top-3.5 right-0 z-20 rounded-full border border-tendly-line bg-white px-2 py-0.5 text-[10px] font-bold text-tendly-forest shadow-sm">
+                  {safeRate}% Safe Avg
+                </span>
+              </div>
+            ) : (
+              <div className="pointer-events-none absolute top-0 right-0 z-20">
+                <span className="rounded-full border border-tendly-line bg-white px-2 py-0.5 text-[10px] font-bold text-tendly-muted shadow-sm">
+                  No scans yet
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-7 items-end gap-2 pt-2">
               {trendBars.map((day, idx) => {
-                const isHighlight = idx === peakIndex;
+                const isHighlight = day.total > 0 && idx === peakIndex;
                 const heightPct =
-                  day.total === 0 ? 18 : Math.max(28, Math.round((day.total / maxDayTotal) * 100));
+                  day.total === 0 ? 12 : Math.max(28, Math.round((day.total / maxDayTotal) * 100));
 
                 return (
                   <div key={`${day.label}-${idx}`} className="flex flex-col items-center gap-1.5">

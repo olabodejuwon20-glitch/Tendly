@@ -12,9 +12,9 @@ import {
   StopCircle,
 } from 'lucide-react';
 import type { ChildProfile, ItemCategory, ScanMethod, ScanResult } from '../types/tendly';
-import { SAMPLE_SCAN_PRESETS, type SampleScanPreset } from '../lib/demoData';
+import { LIVE_BARCODE_EXAMPLES } from '../lib/demoData';
 import { prepareImageForOcr } from '../lib/imageUtils';
-import { calculateAgeMonths, evaluateProductSafety } from '../lib/safetyEngine';
+import { calculateAgeMonths } from '../lib/safetyEngine';
 import { analyzeProductInput } from '../lib/tendlyApi';
 
 interface ScanViewProps {
@@ -112,7 +112,7 @@ export const ScanView: React.FC<ScanViewProps> = ({ activeChild, isLiveMode, onS
     setCameraError(null);
     setScanError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Camera access is unavailable in this browser. Enter a barcode or try a preset below.');
+      setCameraError('Camera access is unavailable in this browser. Enter a barcode or try a live lookup below.');
       return;
     }
 
@@ -131,7 +131,7 @@ export const ScanView: React.FC<ScanViewProps> = ({ activeChild, isLiveMode, onS
       controlsRef.current = controls;
     } catch {
       setCameraActive(false);
-      setCameraError('Camera permission denied or no webcam found. Use manual barcode entry or presets.');
+      setCameraError('Camera permission denied or no webcam found. Use manual barcode entry or live examples below.');
     }
   };
 
@@ -173,45 +173,6 @@ export const ScanView: React.FC<ScanViewProps> = ({ activeChild, isLiveMode, onS
     } finally {
       setLoading(false);
     }
-  };
-
-  const runPresetScan = (preset: SampleScanPreset) => {
-    setScanError(null);
-    const evaluation = evaluateProductSafety(
-      {
-        item_name: preset.item_name,
-        brand: preset.brand,
-        category: preset.category,
-        ingredients: preset.raw_ingredients,
-        materials: preset.materials,
-        recycling_code: preset.recycling_code,
-        nutrition_per_100g: preset.nutrition_per_100g,
-        warnings: preset.warnings,
-      },
-      activeChild
-    );
-
-    onScanComplete({
-      id: crypto.randomUUID(),
-      child_id: activeChild.id,
-      parent_id: activeChild.parent_id,
-      item_name: preset.item_name,
-      brand: preset.brand,
-      category: preset.category,
-      scan_method: preset.scan_method,
-      verdict: evaluation.verdict,
-      triggered_flags: evaluation.triggered_flags,
-      raw_ingredients: preset.raw_ingredients,
-      materials: preset.materials,
-      recycling_code: preset.recycling_code ?? null,
-      nutrition_per_100g: preset.nutrition_per_100g ?? null,
-      warnings: preset.warnings ?? [],
-      prep_tips: evaluation.prep_tips,
-      ai_summary: preset.ai_summary,
-      barcode: preset.barcode ?? null,
-      source: 'Tendly Sample Catalog',
-      created_at: new Date().toISOString(),
-    });
   };
 
   return (
@@ -530,25 +491,38 @@ export const ScanView: React.FC<ScanViewProps> = ({ activeChild, isLiveMode, onS
         </form>
       )}
 
-      {/* Quick Test Presets */}
+      {/* Live Barcode Quick-Lookup */}
       <section className="rounded-[28px] border border-tendly-line bg-tendly-sage/65 p-4 sm:p-5 shadow-editorial">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-tendly-forest">
-          Quick-Verify Sample Items
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-tendly-forest">
+            Live Barcode Quick-Lookup
+          </h2>
+          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-tendly-forest">
+            Real API
+          </span>
+        </div>
+        <p className="mt-1 text-[11px] text-tendly-muted">
+          Tap any real product barcode to query Open Food Facts live against {activeChild.name}&apos;s profile.
+        </p>
         <div className="mt-2.5 grid grid-cols-1 gap-2">
-          {SAMPLE_SCAN_PRESETS.map((preset) => (
+          {LIVE_BARCODE_EXAMPLES.map((item) => (
             <button
-              key={preset.id}
+              key={item.id}
               type="button"
-              onClick={() => runPresetScan(preset)}
-              className="flex min-h-[52px] items-center justify-between gap-2 rounded-2xl border border-tendly-line bg-white px-3.5 py-2.5 text-left transition active:scale-[0.98] hover:border-tendly-green hover:bg-tendly-mint-soft"
+              disabled={loading}
+              onClick={() => {
+                setMode('barcode');
+                setBarcodeInput(item.barcode);
+                void handleBarcodeLookup(item.barcode);
+              }}
+              className="flex min-h-[52px] items-center justify-between gap-2 rounded-2xl border border-tendly-line bg-white px-3.5 py-2.5 text-left transition active:scale-[0.98] hover:border-tendly-green hover:bg-tendly-mint-soft disabled:opacity-60"
             >
               <div className="min-w-0">
-                <div className="truncate text-xs font-bold text-tendly-ink">{preset.label}</div>
-                <div className="truncate text-[11px] text-tendly-muted">{preset.subtitle}</div>
+                <div className="truncate text-xs font-bold text-tendly-ink">{item.label}</div>
+                <div className="truncate text-[11px] text-tendly-muted">{item.subtitle}</div>
               </div>
-              <span className="shrink-0 rounded-full bg-tendly-sage px-2.5 py-1 text-[11px] font-semibold capitalize text-tendly-forest">
-                {preset.category}
+              <span className="shrink-0 rounded-full bg-tendly-sage px-2.5 py-1 font-mono text-[10px] font-semibold text-tendly-forest">
+                {item.barcode}
               </span>
             </button>
           ))}

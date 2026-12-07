@@ -7,11 +7,9 @@ import type {
   ScanResult,
 } from './types/tendly';
 import {
-  buildInitialDemoMessages,
-  buildInitialDemoScans,
-  DEMO_PARENT_ID,
-  INITIAL_DEMO_CAREGIVERS,
-  INITIAL_DEMO_CHILDREN,
+  buildInitialMessages,
+  INITIAL_STARTER_CHILDREN,
+  LOCAL_PARENT_ID,
 } from './lib/demoData';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { fetchCaregiversFromSupabase } from './lib/tendlyApi';
@@ -28,11 +26,11 @@ import { InstallAppBanner } from './components/InstallAppBanner';
 import { usePwaInstall } from './lib/pwaInstall';
 
 const STORAGE_KEYS = {
-  children: 'tendly.demo.children.v1',
-  scans: 'tendly.demo.scans.v1',
-  messages: 'tendly.demo.messages.v1',
-  caregivers: 'tendly.demo.caregivers.v1',
-  activeChildId: 'tendly.activeChildId.v1',
+  children: 'tendly.children.v2',
+  scans: 'tendly.scans.v2',
+  messages: 'tendly.messages.v2',
+  caregivers: 'tendly.caregivers.v2',
+  activeChildId: 'tendly.activeChildId.v2',
 };
 
 function loadFromStorage<T>(key: string, fallback: T): T {
@@ -50,19 +48,19 @@ export const App: React.FC = () => {
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
   const [childrenList, setChildrenList] = useState<ChildProfile[]>(() =>
-    loadFromStorage(STORAGE_KEYS.children, INITIAL_DEMO_CHILDREN)
+    loadFromStorage(STORAGE_KEYS.children, INITIAL_STARTER_CHILDREN)
   );
   const [activeChildId, setActiveChildId] = useState<string>(() =>
-    loadFromStorage(STORAGE_KEYS.activeChildId, INITIAL_DEMO_CHILDREN[0].id)
+    loadFromStorage(STORAGE_KEYS.activeChildId, INITIAL_STARTER_CHILDREN[0].id)
   );
   const [scanLogs, setScanLogs] = useState<ScanResult[]>(() =>
-    loadFromStorage(STORAGE_KEYS.scans, buildInitialDemoScans(INITIAL_DEMO_CHILDREN))
+    loadFromStorage<ScanResult[]>(STORAGE_KEYS.scans, [])
   );
   const [aiMessages, setAiMessages] = useState<AIMessage[]>(() =>
-    loadFromStorage(STORAGE_KEYS.messages, buildInitialDemoMessages(INITIAL_DEMO_CHILDREN))
+    loadFromStorage(STORAGE_KEYS.messages, buildInitialMessages(INITIAL_STARTER_CHILDREN))
   );
   const [caregivers, setCaregivers] = useState<CaregiverMember[]>(() =>
-    loadFromStorage(STORAGE_KEYS.caregivers, INITIAL_DEMO_CAREGIVERS)
+    loadFromStorage<CaregiverMember[]>(STORAGE_KEYS.caregivers, [])
   );
 
   const [selectedVerdictScan, setSelectedVerdictScan] = useState<ScanResult | null>(null);
@@ -120,12 +118,12 @@ export const App: React.FC = () => {
       } else {
         setUserId(null);
         setUserEmail(null);
-        const demoKids = loadFromStorage(STORAGE_KEYS.children, INITIAL_DEMO_CHILDREN);
-        setChildrenList(demoKids);
-        setActiveChildId(demoKids[0]?.id ?? INITIAL_DEMO_CHILDREN[0].id);
-        setScanLogs(loadFromStorage(STORAGE_KEYS.scans, buildInitialDemoScans(demoKids)));
-        setAiMessages(loadFromStorage(STORAGE_KEYS.messages, buildInitialDemoMessages(demoKids)));
-        setCaregivers(loadFromStorage(STORAGE_KEYS.caregivers, INITIAL_DEMO_CAREGIVERS));
+        const starterKids = loadFromStorage(STORAGE_KEYS.children, INITIAL_STARTER_CHILDREN);
+        setChildrenList(starterKids);
+        setActiveChildId(starterKids[0]?.id ?? INITIAL_STARTER_CHILDREN[0].id);
+        setScanLogs(loadFromStorage<ScanResult[]>(STORAGE_KEYS.scans, []));
+        setAiMessages(loadFromStorage(STORAGE_KEYS.messages, buildInitialMessages(starterKids)));
+        setCaregivers(loadFromStorage<CaregiverMember[]>(STORAGE_KEYS.caregivers, []));
       }
     });
 
@@ -152,7 +150,7 @@ export const App: React.FC = () => {
   }, [activeTab]);
 
   const activeChild = useMemo(
-    () => childrenList.find((c) => c.id === activeChildId) ?? childrenList[0] ?? INITIAL_DEMO_CHILDREN[0],
+    () => childrenList.find((c) => c.id === activeChildId) ?? childrenList[0] ?? INITIAL_STARTER_CHILDREN[0],
     [childrenList, activeChildId]
   );
 
@@ -258,7 +256,7 @@ export const App: React.FC = () => {
     } else {
       const nextChild: ChildProfile = {
         id: crypto.randomUUID(),
-        parent_id: DEMO_PARENT_ID,
+        parent_id: LOCAL_PARENT_ID,
         name: data.name,
         birth_date: data.birth_date,
         allergies: data.allergies,
@@ -306,7 +304,7 @@ export const App: React.FC = () => {
     setCaregivers((prev) => [
       {
         id: crypto.randomUUID(),
-        owner_parent_id: DEMO_PARENT_ID,
+        owner_parent_id: LOCAL_PARENT_ID,
         caregiver_email: email.toLowerCase(),
         caregiver_user_id: null,
         role: 'caregiver',
