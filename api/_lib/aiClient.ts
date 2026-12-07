@@ -114,7 +114,10 @@ async function callOpenRouterChat(params: {
           model,
           messages: formattedMessages,
           temperature: 0.35,
-          max_tokens: 900,
+          max_tokens: 2500,
+          ...(model.includes('gemini-3')
+            ? { reasoning: { effort: 'minimal', exclude: true } }
+            : {}),
         }),
       });
 
@@ -199,7 +202,10 @@ Return ONLY valid JSON matching this exact structure (no markdown prose):
           messages: [{ role: 'user', content: userContent }],
           response_format: { type: 'json_object' },
           temperature: 0.1,
-          max_tokens: 900,
+          max_tokens: 2500,
+          ...(model.includes('gemini-3')
+            ? { reasoning: { effort: 'minimal', exclude: true } }
+            : {}),
         }),
       });
 
