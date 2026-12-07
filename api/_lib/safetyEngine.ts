@@ -77,6 +77,7 @@ const ALLERGEN_SYNONYMS: Record<string, { label: string; patterns: string[] }> =
       'marzipan',
       'tree nut',
       'tree nuts',
+      'nuts',
     ],
   },
   eggs: {
@@ -370,6 +371,8 @@ function hasPositiveMatch(text: string, term: string, category?: string): boolea
       return false;
     }
     sanitized = sanitized.replace(/\b(coconut\s+cream|cream\s+of\s+tartar)\b/g, ' ');
+  } else if (lowerTerm === 'nuts') {
+    sanitized = sanitized.replace(/\b(soy|soya|tiger|corn|ground)\s+nuts\b/g, ' ');
   }
 
   const escaped = escapeRegExp(lowerTerm);

@@ -192,6 +192,23 @@ describe('Allergen and artificial dye matching', () => {
     );
     expect(soyResult.verdict).toBe('AVOID');
     expect(soyResult.triggered_flags.some((f) => f.code === 'ALLERGEN_SOY')).toBe(true);
+
+    const treeNutChild: ChildSafetySubject = {
+      name: 'Nia',
+      age_months: 52,
+      allergies: ['tree_nuts'],
+      sensitivities: [],
+    };
+    const offNutsTag = evaluateProductSafety(
+      {
+        item_name: 'Hazelnut Cocoa Spread',
+        category: 'food',
+        ingredients: ['sugar', 'palm oil', 'milk', 'nuts'],
+      },
+      treeNutChild
+    );
+    expect(offNutsTag.verdict).toBe('AVOID');
+    expect(offNutsTag.triggered_flags.some((f) => f.code === 'ALLERGEN_TREE_NUTS')).toBe(true);
   });
 
   it('flags precautionary cross-contact warnings as CAUTION rather than SAFE', () => {

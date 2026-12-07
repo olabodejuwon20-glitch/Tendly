@@ -54,13 +54,14 @@ export class AIProviderError extends Error {
 function classifyAiError(err: unknown): AIProviderError {
   const message = err instanceof Error ? err.message : String(err);
   const urlMatch = message.match(/https:\/\/vercel\.com\/\S+/);
+  const cleanActionUrl = urlMatch?.[0]?.replace(/[.,;)]+$/, '');
 
   if (/customer_verification_required|credit card|insufficient|balance|402/i.test(message)) {
     return new AIProviderError(
       'Vercel AI Gateway requires account verification or AI credits before serving live LLM requests.',
       402,
       'AI_GATEWAY_VERIFICATION_REQUIRED',
-      urlMatch?.[0]
+      cleanActionUrl
     );
   }
   if (/unauthenticated|unauthorized|401|403|oidc|api key/i.test(message)) {
@@ -68,7 +69,7 @@ function classifyAiError(err: unknown): AIProviderError {
       'Live AI credentials are not configured yet (enable Vercel AI Gateway OIDC/credits or set GEMINI_API_KEY).',
       401,
       'AI_AUTH_REQUIRED',
-      urlMatch?.[0]
+      cleanActionUrl
     );
   }
   return new AIProviderError(message || 'Live AI request failed.', 502, 'AI_UNAVAILABLE');
