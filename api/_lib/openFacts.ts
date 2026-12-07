@@ -1,4 +1,4 @@
-import type { ItemCategory, NutritionPer100g } from '../../src/types/tendly.ts';
+import type { ItemCategory, NutritionPer100g } from '../../src/types/tendly.js';
 
 export interface ServerOpenFactsResult {
   barcode: string;

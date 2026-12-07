@@ -1,6 +1,6 @@
 import { generateText, Output, type ModelMessage } from 'ai';
 import { z } from 'zod';
-import type { ItemCategory, NutritionPer100g, ScanMethod } from '../../src/types/tendly.ts';
+import type { ItemCategory, NutritionPer100g, ScanMethod } from '../../src/types/tendly.js';
 
 export const GATEWAY_CHAT_MODEL = process.env.AI_GATEWAY_MODEL || 'google/gemini-3.6-flash';
 

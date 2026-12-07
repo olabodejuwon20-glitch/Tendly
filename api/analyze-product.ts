@@ -1,7 +1,7 @@
-import { evaluateProductSafety } from '../src/lib/safetyEngine.ts';
-import type { ChildProfile, ItemCategory, NutritionPer100g, ScanMethod } from '../src/types/tendly.ts';
-import { AIProviderError, runLiveLabelExtraction } from './_lib/aiClient.ts';
-import { lookupOpenFactsBarcode } from './_lib/openFacts.ts';
+import { evaluateProductSafety } from './_lib/safetyEngine.js';
+import type { ChildProfile, ItemCategory, NutritionPer100g, ScanMethod } from '../src/types/tendly.js';
+import { AIProviderError, runLiveLabelExtraction } from './_lib/aiClient.js';
+import { lookupOpenFactsBarcode } from './_lib/openFacts.js';
 
 interface AnalyzeBody {
   mode: ScanMethod;

@@ -1,7 +1,7 @@
 import type { ModelMessage } from 'ai';
-import { calculateAgeMonths, evaluateProductSafety } from '../src/lib/safetyEngine.ts';
-import type { ChildProfile, ScanResult } from '../src/types/tendly.ts';
-import { AIProviderError, runLiveChatCompletion } from './_lib/aiClient.ts';
+import { calculateAgeMonths, evaluateProductSafety } from './_lib/safetyEngine.js';
+import type { ChildProfile, ScanResult } from '../src/types/tendly.js';
+import { AIProviderError, runLiveChatCompletion } from './_lib/aiClient.js';
 
 interface ChatBody {
   childProfile: ChildProfile;

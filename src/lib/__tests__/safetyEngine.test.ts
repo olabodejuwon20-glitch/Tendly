@@ -290,7 +290,7 @@ describe('Material, plastic recycling code, and chemical rules', () => {
     expect(rashCream.verdict).toBe('SAFE');
   });
 
-  it('stays in sync with supabase/functions/_shared/safetyEngine.ts', () => {
+  it('stays in sync with supabase/functions/_shared/safetyEngine.ts and api/_lib/safetyEngine.ts', () => {
     const clientEngine = readFileSync(resolve(currentDir, '../safetyEngine.ts'), 'utf8')
       .replace(/from '\.\.\/types\/tendly';/, "from './types.ts';")
       .trim();
@@ -298,7 +298,14 @@ describe('Material, plastic recycling code, and chemical rules', () => {
       resolve(currentDir, '../../../supabase/functions/_shared/safetyEngine.ts'),
       'utf8'
     ).trim();
+    const vercelEngine = readFileSync(
+      resolve(currentDir, '../../../api/_lib/safetyEngine.ts'),
+      'utf8'
+    )
+      .replace(/from '\.\.\/\.\.\/src\/types\/tendly\.js';/, "from './types.ts';")
+      .trim();
 
     expect(edgeEngine).toBe(clientEngine);
+    expect(vercelEngine).toBe(clientEngine);
   });
 });
