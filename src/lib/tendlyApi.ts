@@ -110,6 +110,12 @@ function buildLocalContextualReply(payload: SendAIChatPayload): string {
   return `Here's a quick check tailored to **${child.name}** (**${ageMonths}m**, allergies: ${allergiesText}):\n- **Food rule focus:** ${ageMonths < 12 ? 'No honey, no added sugars, and keep sodium very low.' : ageMonths < 24 ? 'Minimize added sugars and serve soft, quartered textures.' : 'Watch round/hard choking shapes until 48m and check ingredient labels for hidden allergens.'}\n- **Materials:** Prefer #5 PP, silicone, glass, or stainless steel; avoid #3 PVC, #6 PS, and #7 PC.\n\n*Running in local guidance mode—connect Supabase + Gemini API keys for open-ended Tendly AI conversations.*`;
 }
 
+export interface SendAIChatResult {
+  content: string;
+  mode: 'live' | 'supabase' | 'offline';
+  model?: string;
+}
+
 export async function analyzeProductInput(
   payload: AnalyzeScanPayload,
   useSupabaseLive: boolean
@@ -135,15 +141,58 @@ export async function analyzeProductInput(
       return data as ScanResult;
     }
 
-    // If Edge Function is unavailable (e.g. local dev without `supabase functions serve`),
-    // only throw for OCR image uploads that cannot be parsed locally without Vision AI;
-    // for barcode or manual text checks, fall back seamlessly to local deterministic evaluation.
     if (payload.mode === 'ocr_label' && payload.imageBase64 && !payload.manualText) {
       throw new Error(data?.error || error?.message || 'Vision OCR Edge Function unavailable.');
     }
   }
 
-  // Local / Demo Pipeline
+  // Primary live serverless path on Vercel (/api/analyze-product)
+  try {
+    const apiRes = await fetch('/api/analyze-product', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: payload.mode,
+        barcode: payload.barcode,
+        imageBase64: payload.imageBase64,
+        mimeType: payload.mimeType,
+        manualText: payload.manualText,
+        itemNameHint: payload.itemNameHint,
+        categoryHint: payload.categoryHint,
+        recyclingCodeHint: payload.recyclingCodeHint,
+        childProfile: payload.child,
+      }),
+    });
+
+    const contentType = apiRes.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const json = (await apiRes.json()) as Record<string, unknown>;
+      if (apiRes.ok) {
+        const result = json as unknown as ScanResult;
+        if (useSupabaseLive && supabase && payload.persist !== false) {
+          const saved = await persistScanLogToSupabase(result);
+          if (saved) return saved;
+        }
+        return result;
+      }
+
+      // Surface genuine product/AI errors cleanly without silently faking success
+      if (apiRes.status !== 404 || json.code === 'BARCODE_NOT_FOUND') {
+        const actionNote = typeof json.actionUrl === 'string' ? ` (${json.actionUrl})` : '';
+        throw new Error(`${String(json.error || 'Analysis failed')}${actionNote}`);
+      }
+    }
+  } catch (err) {
+    // Only fall back on local static Vite dev where /api/* routes don't exist
+    const isNetworkOrStaticFallback =
+      err instanceof TypeError ||
+      (err instanceof Error && /Failed to fetch|NetworkError/i.test(err.message));
+    if (!isNetworkOrStaticFallback) {
+      throw err;
+    }
+  }
+
+  // Local / Demo Pipeline fallback when /api/* is unavailable (plain `vite dev`)
   if (payload.mode === 'barcode') {
     const cleanBarcode = (payload.barcode ?? '').replace(/\D/g, '');
     if (!cleanBarcode) {
@@ -295,7 +344,7 @@ export async function persistScanLogToSupabase(scan: ScanResult): Promise<ScanRe
 export async function sendTendlyAIMessage(
   payload: SendAIChatPayload,
   useSupabaseLive: boolean
-): Promise<string> {
+): Promise<SendAIChatResult> {
   if (useSupabaseLive && isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.functions.invoke('tendly-ai-chat', {
       body: {
@@ -312,11 +361,56 @@ export async function sendTendlyAIMessage(
     });
 
     if (!error && data?.content) {
-      return String(data.content);
+      return { content: String(data.content), mode: 'supabase' };
     }
   }
 
-  return buildLocalContextualReply(payload);
+  // Primary live serverless path on Vercel (/api/tendly-ai-chat)
+  try {
+    const apiRes = await fetch('/api/tendly-ai-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        childProfile: payload.child,
+        message: payload.message,
+        history: payload.history.slice(-10).map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
+        scanContext: payload.scanContext ?? null,
+      }),
+    });
+
+    const contentType = apiRes.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const json = (await apiRes.json()) as Record<string, unknown>;
+      if (apiRes.ok && typeof json.content === 'string') {
+        return {
+          content: json.content,
+          mode: 'live',
+          model: typeof json.model === 'string' ? json.model : undefined,
+        };
+      }
+
+      // Surface auth / billing / provider errors clearly unless route itself doesn't exist locally
+      if (apiRes.status !== 404) {
+        const actionNote = typeof json.actionUrl === 'string' ? ` (${json.actionUrl})` : '';
+        throw new Error(`${String(json.error || 'Tendly AI could not respond right now.')}${actionNote}`);
+      }
+    }
+  } catch (err) {
+    const isNetworkOrStaticFallback =
+      err instanceof TypeError ||
+      (err instanceof Error && /Failed to fetch|NetworkError/i.test(err.message));
+    if (!isNetworkOrStaticFallback) {
+      throw err;
+    }
+  }
+
+  return {
+    content: buildLocalContextualReply(payload),
+    mode: 'offline',
+  };
 }
 
 export async function fetchCaregiversFromSupabase(ownerParentId: string): Promise<CaregiverMember[]> {

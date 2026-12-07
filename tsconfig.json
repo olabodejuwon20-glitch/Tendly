@@ -17,5 +17,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vitest/globals", "vite/client", "node"]
   },
-  "include": ["src"]
+  "include": ["src", "api"]
 }

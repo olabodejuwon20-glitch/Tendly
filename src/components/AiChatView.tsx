@@ -86,6 +86,7 @@ export const AiChatView: React.FC<AiChatViewProps> = ({
 }) => {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [responseSource, setResponseSource] = useState<'live' | 'supabase' | 'offline' | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const ageMonths = calculateAgeMonths(activeChild.birth_date);
 
@@ -123,7 +124,7 @@ export const AiChatView: React.FC<AiChatViewProps> = ({
     setSending(true);
 
     try {
-      const replyContent = await sendTendlyAIMessage(
+      const reply = await sendTendlyAIMessage(
         {
           child: activeChild,
           message: trimmed,
@@ -133,13 +134,14 @@ export const AiChatView: React.FC<AiChatViewProps> = ({
         isLiveMode
       );
 
+      setResponseSource(reply.mode);
       onAppendMessages([
         {
           id: crypto.randomUUID(),
           child_id: activeChild.id,
           scan_log_id: attachedScan?.id ?? null,
           role: 'assistant',
-          content: replyContent,
+          content: reply.content,
           created_at: new Date().toISOString(),
         },
       ]);
@@ -168,10 +170,23 @@ export const AiChatView: React.FC<AiChatViewProps> = ({
       <div className="px-1">
         <div className="flex items-center justify-between gap-2">
           <h1 className="font-heading text-2xl font-extrabold text-tendly-ink">Tendly AI</h1>
-          <span className="inline-flex items-center gap-1 rounded-full bg-tendly-sage px-3 py-1 text-[11px] font-bold text-tendly-forest">
-            <Sparkles className="h-3 w-3 text-tendly-green" />
-            {activeChild.name} · {ageMonths}m
-          </span>
+          <div className="flex items-center gap-1.5">
+            {responseSource && (
+              <span
+                className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                  responseSource === 'offline'
+                    ? 'bg-tendly-amber-soft text-tendly-amber'
+                    : 'bg-tendly-forest text-white'
+                }`}
+              >
+                {responseSource === 'offline' ? 'Offline' : 'Live AI'}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 rounded-full bg-tendly-sage px-3 py-1 text-[11px] font-bold text-tendly-forest">
+              <Sparkles className="h-3 w-3 text-tendly-green" />
+              {activeChild.name} · {ageMonths}m
+            </span>
+          </div>
         </div>
         <p className="mt-0.5 text-xs text-tendly-muted">
           Grounded in {activeChild.name}&apos;s age, allergies ({activeChild.allergies.join(', ') || 'none'}), and sensitivities.
