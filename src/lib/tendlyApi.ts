@@ -85,7 +85,7 @@ function buildLocalContextualReply(payload: SendAIChatPayload): string {
         ? `\n**Age-appropriate prep tips:**\n${scanContext.prep_tips.map((t) => `- ${t}`).join('\n')}`
         : '',
       `\n**Safer alternatives for ${child.name} (${allergiesText}):**\n${safeSwaps.map((s) => `- ${s}`).join('\n')}`,
-      `\n*Note: Running in local guidance mode—connect Supabase + Gemini secrets to enable full conversational Tendly AI. Always consult ${child.name}'s pediatrician for medical or allergy advice.*`,
+      `\n*Note: Offline guidance fallback active—check your internet connection for live Tendly AI responses. Always consult ${child.name}'s pediatrician for medical or allergy advice.*`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -107,7 +107,7 @@ function buildLocalContextualReply(payload: SendAIChatPayload): string {
     return `For **${child.name}**'s cups, plates, and toys, look for **#5 PP (Polypropylene)**, **#2 HDPE**, **#4 LDPE**, food-grade silicone, or stainless steel. Avoid **#3 PVC**, **#6 Polystyrene**, and **#7 Polycarbonate** (BPA/BPS), and skip heating food in plastic when possible.`;
   }
 
-  return `Here's a quick check tailored to **${child.name}** (**${ageMonths}m**, allergies: ${allergiesText}):\n- **Food rule focus:** ${ageMonths < 12 ? 'No honey, no added sugars, and keep sodium very low.' : ageMonths < 24 ? 'Minimize added sugars and serve soft, quartered textures.' : 'Watch round/hard choking shapes until 48m and check ingredient labels for hidden allergens.'}\n- **Materials:** Prefer #5 PP, silicone, glass, or stainless steel; avoid #3 PVC, #6 PS, and #7 PC.\n\n*Running in local guidance mode—connect Supabase + Gemini API keys for open-ended Tendly AI conversations.*`;
+  return `Here's a quick check tailored to **${child.name}** (**${ageMonths}m**, allergies: ${allergiesText}):\n- **Food rule focus:** ${ageMonths < 12 ? 'No honey, no added sugars, and keep sodium very low.' : ageMonths < 24 ? 'Minimize added sugars and serve soft, quartered textures.' : 'Watch round/hard choking shapes until 48m and check ingredient labels for hidden allergens.'}\n- **Materials:** Prefer #5 PP, silicone, glass, or stainless steel; avoid #3 PVC, #6 PS, and #7 PC.\n\n*Offline guidance fallback active—connect to the internet for live Tendly AI conversations.*`;
 }
 
 export interface SendAIChatResult {
@@ -202,7 +202,7 @@ export async function analyzeProductInput(
     const offProduct = await lookupOpenFactsDirect(cleanBarcode);
     if (!offProduct) {
       throw new Error(
-        `No product record found for barcode ${cleanBarcode} in Open Food Facts or Open Beauty Facts. Try OCR Label Scan or a preset item.`
+        `No product record found for barcode ${cleanBarcode} in Open Food Facts or Open Beauty Facts. Try Label OCR Scan instead.`
       );
     }
 
@@ -258,7 +258,7 @@ export async function analyzeProductInput(
 
   if (payload.imageBase64 && tokens.length === 0 && !payload.recyclingCodeHint) {
     throw new Error(
-      'Photo captured! To run automated Vision OCR on photos, configure Supabase + GEMINI_API_KEY, or enter label text / recycling code below for instant deterministic evaluation.'
+      'Photo captured, but the live Vision OCR endpoint could not be reached. Enter label text or a recycling code below for instant local safety evaluation.'
     );
   }
 

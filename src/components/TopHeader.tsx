@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Plus, Settings2, Users } from 'lucide-react';
+import { ChevronDown, Database, Plus, Settings2, Users } from 'lucide-react';
 import type { ChildProfile } from '../types/tendly';
+import { ENABLE_SUPABASE_AUTH } from '../lib/appConfig';
 import { calculateAgeMonths } from '../lib/safetyEngine';
 import { TendlyMark } from './TendlyLogo';
 
@@ -157,10 +158,18 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <button
             type="button"
             onClick={onOpenAccount}
-            aria-label="Family access and app settings"
+            aria-label={
+              ENABLE_SUPABASE_AUTH
+                ? 'Family access and app settings'
+                : 'Local database and app settings'
+            }
             className="flex h-10 w-10 items-center justify-center rounded-full bg-tendly-forest text-white shadow-sm transition active:scale-[0.95] hover:bg-tendly-forest/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tendly-green"
           >
-            <Users className="h-4 w-4" />
+            {ENABLE_SUPABASE_AUTH ? (
+              <Users className="h-4 w-4" />
+            ) : (
+              <Database className="h-4 w-4" />
+            )}
           </button>
         </div>
       </div>

@@ -6,11 +6,21 @@ import type {
   ChildProfile,
   ScanResult,
 } from './types/tendly';
+import { ENABLE_SUPABASE_AUTH } from './lib/appConfig';
 import {
   buildInitialMessages,
   INITIAL_STARTER_CHILDREN,
   LOCAL_PARENT_ID,
 } from './lib/demoData';
+import {
+  buildWorkspaceExportJson,
+  getLocalDbStats,
+  loadLocalWorkspace,
+  LOCAL_DB_KEYS,
+  readStorageRecord,
+  saveLocalWorkspace,
+  writeStorageRecord,
+} from './lib/localDb';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { fetchCaregiversFromSupabase } from './lib/tendlyApi';
 import { TopHeader } from './components/TopHeader';
@@ -22,45 +32,22 @@ import { AiChatView } from './components/AiChatView';
 import { VerdictDrawer } from './components/VerdictDrawer';
 import { ChildProfileModal } from './components/ChildProfileModal';
 import { FamilyAccountModal } from './components/FamilyAccountModal';
+import { LocalDataModal } from './components/LocalDataModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { usePwaInstall } from './lib/pwaInstall';
 
-const STORAGE_KEYS = {
-  children: 'tendly.children.v2',
-  scans: 'tendly.scans.v2',
-  messages: 'tendly.messages.v2',
-  caregivers: 'tendly.caregivers.v2',
-  activeChildId: 'tendly.activeChildId.v2',
-};
-
-function loadFromStorage<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 export const App: React.FC = () => {
+  const [initialWorkspace] = useState(() => loadLocalWorkspace());
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
-  const [childrenList, setChildrenList] = useState<ChildProfile[]>(() =>
-    loadFromStorage(STORAGE_KEYS.children, INITIAL_STARTER_CHILDREN)
-  );
-  const [activeChildId, setActiveChildId] = useState<string>(() =>
-    loadFromStorage(STORAGE_KEYS.activeChildId, INITIAL_STARTER_CHILDREN[0].id)
-  );
-  const [scanLogs, setScanLogs] = useState<ScanResult[]>(() =>
-    loadFromStorage<ScanResult[]>(STORAGE_KEYS.scans, [])
-  );
-  const [aiMessages, setAiMessages] = useState<AIMessage[]>(() =>
-    loadFromStorage(STORAGE_KEYS.messages, buildInitialMessages(INITIAL_STARTER_CHILDREN))
-  );
+  const [childrenList, setChildrenList] = useState<ChildProfile[]>(initialWorkspace.children);
+  const [activeChildId, setActiveChildId] = useState<string>(initialWorkspace.activeChildId);
+  const [scanLogs, setScanLogs] = useState<ScanResult[]>(initialWorkspace.scans);
+  const [aiMessages, setAiMessages] = useState<AIMessage[]>(initialWorkspace.messages);
   const [caregivers, setCaregivers] = useState<CaregiverMember[]>(() =>
-    loadFromStorage<CaregiverMember[]>(STORAGE_KEYS.caregivers, [])
+    readStorageRecord<CaregiverMember[]>(LOCAL_DB_KEYS.caregivers, [])
   );
 
   const [selectedVerdictScan, setSelectedVerdictScan] = useState<ScanResult | null>(null);
@@ -70,7 +57,7 @@ export const App: React.FC = () => {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   const pwaInstall = usePwaInstall();
-  const isLiveMode = Boolean(isSupabaseConfigured && supabase && userId);
+  const isLiveMode = Boolean(ENABLE_SUPABASE_AUTH && isSupabaseConfigured && supabase && userId);
 
   const loadSupabaseData = useCallback(async (uid: string) => {
     if (!supabase) return;
@@ -98,7 +85,7 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!ENABLE_SUPABASE_AUTH || !isSupabaseConfigured || !supabase) return;
 
     void supabase.auth.getSession().then(({ data }) => {
       const user = data.session?.user;
@@ -118,12 +105,12 @@ export const App: React.FC = () => {
       } else {
         setUserId(null);
         setUserEmail(null);
-        const starterKids = loadFromStorage(STORAGE_KEYS.children, INITIAL_STARTER_CHILDREN);
-        setChildrenList(starterKids);
-        setActiveChildId(starterKids[0]?.id ?? INITIAL_STARTER_CHILDREN[0].id);
-        setScanLogs(loadFromStorage<ScanResult[]>(STORAGE_KEYS.scans, []));
-        setAiMessages(loadFromStorage(STORAGE_KEYS.messages, buildInitialMessages(starterKids)));
-        setCaregivers(loadFromStorage<CaregiverMember[]>(STORAGE_KEYS.caregivers, []));
+        const local = loadLocalWorkspace();
+        setChildrenList(local.children);
+        setActiveChildId(local.activeChildId);
+        setScanLogs(local.scans);
+        setAiMessages(local.messages);
+        setCaregivers(readStorageRecord<CaregiverMember[]>(LOCAL_DB_KEYS.caregivers, []));
       }
     });
 
@@ -132,18 +119,17 @@ export const App: React.FC = () => {
     };
   }, [loadSupabaseData]);
 
-  // Persist demo workspace locally when not signed into Supabase
+  // Persist local database automatically while Supabase auth/sync is disabled
   useEffect(() => {
     if (isLiveMode) return;
-    window.localStorage.setItem(STORAGE_KEYS.children, JSON.stringify(childrenList));
-    window.localStorage.setItem(STORAGE_KEYS.scans, JSON.stringify(scanLogs));
-    window.localStorage.setItem(STORAGE_KEYS.messages, JSON.stringify(aiMessages));
-    window.localStorage.setItem(STORAGE_KEYS.caregivers, JSON.stringify(caregivers));
-  }, [isLiveMode, childrenList, scanLogs, aiMessages, caregivers]);
-
-  useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEYS.activeChildId, JSON.stringify(activeChildId));
-  }, [activeChildId]);
+    saveLocalWorkspace({
+      children: childrenList,
+      activeChildId,
+      scans: scanLogs,
+      messages: aiMessages,
+    });
+    writeStorageRecord(LOCAL_DB_KEYS.caregivers, caregivers);
+  }, [isLiveMode, childrenList, activeChildId, scanLogs, aiMessages, caregivers]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -322,6 +308,29 @@ export const App: React.FC = () => {
     setCaregivers((prev) => prev.filter((c) => c.id !== id));
   };
 
+  const handleClearHistory = () => {
+    setScanLogs([]);
+    setAiMessages([]);
+    setSelectedVerdictScan(null);
+    setAttachedAiScan(null);
+  };
+
+  const handleResetAllData = () => {
+    const freshChildren = INITIAL_STARTER_CHILDREN;
+    setChildrenList(freshChildren);
+    setActiveChildId(freshChildren[0].id);
+    setScanLogs([]);
+    setAiMessages(buildInitialMessages(freshChildren));
+    setCaregivers([]);
+    setSelectedVerdictScan(null);
+    setAttachedAiScan(null);
+  };
+
+  const localStats = useMemo(
+    () => getLocalDbStats(childrenList, scanLogs, aiMessages),
+    [childrenList, scanLogs, aiMessages]
+  );
+
   return (
     <div className="min-h-[100dvh] bg-tendly-canvas sm:bg-[#E9EFEA] sm:py-5">
       <div className="relative mx-auto flex min-h-[100dvh] sm:min-h-[calc(100dvh-2.5rem)] w-full max-w-[430px] flex-col bg-tendly-canvas sm:rounded-[38px] sm:border sm:border-tendly-line sm:shadow-2xl">
@@ -416,21 +425,36 @@ export const App: React.FC = () => {
           onDelete={(id) => void handleDeleteChild(id)}
         />
 
-        <FamilyAccountModal
-          isOpen={accountModalOpen}
-          userEmail={userEmail}
-          caregivers={caregivers}
-          canPromptInstall={pwaInstall.canPromptInstall}
-          isIosInstallable={pwaInstall.isIosInstallable}
-          isInstalled={pwaInstall.isInstalled}
-          onPromptInstall={() => void pwaInstall.promptInstall()}
-          onClose={() => setAccountModalOpen(false)}
-          onInviteCaregiver={handleInviteCaregiver}
-          onRemoveCaregiver={handleRemoveCaregiver}
-          onAuthSuccess={() => {
-            if (userId) void loadSupabaseData(userId);
-          }}
-        />
+        {ENABLE_SUPABASE_AUTH ? (
+          <FamilyAccountModal
+            isOpen={accountModalOpen}
+            userEmail={userEmail}
+            caregivers={caregivers}
+            canPromptInstall={pwaInstall.canPromptInstall}
+            isIosInstallable={pwaInstall.isIosInstallable}
+            isInstalled={pwaInstall.isInstalled}
+            onPromptInstall={() => void pwaInstall.promptInstall()}
+            onClose={() => setAccountModalOpen(false)}
+            onInviteCaregiver={handleInviteCaregiver}
+            onRemoveCaregiver={handleRemoveCaregiver}
+            onAuthSuccess={() => {
+              if (userId) void loadSupabaseData(userId);
+            }}
+          />
+        ) : (
+          <LocalDataModal
+            isOpen={accountModalOpen}
+            stats={localStats}
+            canPromptInstall={pwaInstall.canPromptInstall}
+            isIosInstallable={pwaInstall.isIosInstallable}
+            isInstalled={pwaInstall.isInstalled}
+            onPromptInstall={() => void pwaInstall.promptInstall()}
+            onExportData={() => buildWorkspaceExportJson(childrenList, scanLogs, aiMessages)}
+            onClearHistory={handleClearHistory}
+            onResetAllData={handleResetAllData}
+            onClose={() => setAccountModalOpen(false)}
+          />
+        )}
       </div>
     </div>
   );
